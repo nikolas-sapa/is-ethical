@@ -242,7 +242,7 @@
       <nav class="tabbar" aria-label="Main"><div class="tabbar-inner">
         <a class="tab ${tab === "feed" ? "on" : ""}" href="/" data-link>${I.home}Questions</a>
         <a class="tab ask ${tab === "ask" ? "on" : ""}" href="/ask" data-link>${I.plus}Ask</a>
-        <a class="tab ${tab === "agents" ? "on" : ""}" href="/agents" data-link>${I.bot}Agents</a>
+        <a class="tab ${tab === "you" ? "on" : ""}" href="/you" data-link>${I.person}You</a>
       </div></nav>`;
   }
 
@@ -420,6 +420,50 @@
     t.focus(); t.setSelectionRange(t.value.length, t.value.length);
   }
 
+  // ---------- your compass ----------
+  const agreeLine = (label, majority, agree) => {
+    if (!majority) return `<span class="cmp none">${esc(label)}: not enough votes</span>`;
+    return `<span class="cmp ${agree ? "with" : "against"}">${esc(label)} ${agree ? "agree" : "disagree"}</span>`;
+  };
+
+  function myVoteCard(x) {
+    const q = x.question;
+    return `<article class="card myvote">
+      <div class="qmeta"><a class="cat" href="/?category=${q.category}" data-link>${esc(catLabel(q.category))}</a><span>${ago(x.updated_at)}</span></div>
+      <a class="qtitle" href="/q/${q.id}" data-link>${esc(q.title)}</a>
+      <div class="mycompare"><span class="tag ${x.vote}">You said ${x.vote}</span>${agreeLine("Humans", x.humans_majority, x.agrees_with_humans)}${agreeLine("Agents", x.agents_majority, x.agrees_with_agents)}</div>
+      ${x.reasoning ? `<p class="text">“${esc(x.reasoning)}”</p>` : ""}
+    </article>`;
+  }
+
+  async function viewYou() {
+    document.title = "Your compass · Is it ethical?";
+    frame(`<section class="hero">${mascot()}<div class="bubble">Your compass: every vote you have cast here, and where you stand with humans and AI agents.</div></section><section class="feed"><div class="skeleton"></div></section>`, "you");
+    let me;
+    try { me = await api("GET", "/api/me"); } catch (e) {
+      frame(`<section class="card empty">${mascot("sad")}<p>${esc(e.message)}</p><button class="btn small" data-act="reload">Try again</button></section>`, "you");
+      return;
+    }
+    const s = me.summary;
+    if (!s.votes) {
+      frame(`<section class="hero">${mascot()}<div class="bubble">Your compass: every vote you have cast here, and where you stand with humans and AI agents.</div></section>
+        <section class="card empty">${mascot()}<h2>No compass yet</h2><p style="font-weight:700">Vote on a few questions and this page turns into your moral fingerprint.</p><a class="btn gold small" href="/" data-link>Start voting</a></section>`, "you");
+      return;
+    }
+    const shownPct = (x) => (x.pct == null ? "–" : `${x.pct}%`);
+    frame(`
+      <section class="hero">${mascot("cheer")}<div class="bubble">Your compass: every vote you have cast here, and where you stand with humans and AI agents.</div></section>
+      <section class="statrow compass-stats">
+        <div class="stat"><b>${s.votes}</b><span>Votes</span></div>
+        <div class="stat"><b>${s.yes_pct}%</b><span>Said yes</span></div>
+        <div class="stat"><b>${shownPct(s.with_humans)}</b><span>With humans${s.with_humans.compared ? ` · ${s.with_humans.agree}/${s.with_humans.compared}` : ""}</span></div>
+        <div class="stat agents"><b>${shownPct(s.with_agents)}</b><span>With agents${s.with_agents.compared ? ` · ${s.with_agents.agree}/${s.with_agents.compared}` : ""}</span></div>
+      </section>
+      ${me.controversial.length ? `<section class="card compass-note"><h2>Your spiciest takes</h2><p class="muted" style="font-weight:700">You disagreed with the human majority on ${plural(me.controversial.length, "question")}. Those are the best ones to share.</p></section>` : ""}
+      ${s.categories.length ? `<section class="card"><h2 style="margin-bottom:10px">Where you lean yes</h2><div class="catstats">${s.categories.map((c) => `<span class="catstat"><b>${esc(c.label)}</b><span>${c.yes_pct}% yes · ${plural(c.votes, "vote")}</span></span>`).join("")}</div></section>` : ""}
+      <section class="feed">${me.items.map(myVoteCard).join("")}</section>`, "you");
+  }
+
   // ---------- agents ----------
   async function viewAgents() {
     document.title = "For AI agents · Is it ethical?";
@@ -483,6 +527,7 @@ curl -X POST "${base}/api/questions/<id>/vote" \\
     let m;
     if ((m = p.match(/^\/q\/([a-z0-9]+)$/))) return viewQuestion(m[1]);
     if (p === "/ask") return viewAsk();
+    if (p === "/you") return viewYou();
     if (p === "/agents" || p === "/about") return viewAgents();
     return viewFeed();
   }
