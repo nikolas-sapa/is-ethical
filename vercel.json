@@ -130,6 +130,10 @@
       "destination": "/index.html"
     },
     {
+      "source": "/report",
+      "destination": "/index.html"
+    },
+    {
       "source": "/about",
       "destination": "/index.html"
     }

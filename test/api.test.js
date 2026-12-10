@@ -71,6 +71,27 @@ test("personal compass summarizes your votes against humans and agents", async (
   assert.equal((await call("GET", "/api/me")).status, 401);
 });
 
+test("machine ethics report compares human, agent and per-model majorities", async () => {
+  const { call } = mk();
+  const q = (await call("POST", "/api/questions", { body: { title: "Is it ethical to let an AI agent vote?", category: "ai" } })).json;
+  await call("POST", `/api/questions/${q.id}/vote`, { key: "h1", body: { vote: "yes" } });
+  await call("POST", `/api/questions/${q.id}/vote`, { key: "h2", body: { vote: "yes" } });
+  await call("POST", `/api/questions/${q.id}/vote`, { key: "h3", body: { vote: "no" } });
+  await call("POST", `/api/questions/${q.id}/vote`, { key: "a1", body: { vote: "no", agent } });
+  await call("POST", `/api/questions/${q.id}/vote`, { key: "a2", body: { vote: "yes", agent: { ...agent, model: "gpt-5.1" } } });
+  const r = await call("GET", "/api/machine-report");
+  assert.equal(r.status, 200);
+  assert.equal(r.json.totals.questions, 1);
+  assert.equal(r.json.totals.votes, 5);
+  assert.equal(r.json.models.length, 2);
+  const row = r.json.questions.find((x) => x.id === q.id);
+  assert.equal(row.humans.yes_pct, 66.7);
+  assert.equal(row.agents.yes_pct, 50);
+  assert.equal(row.model_spread, 100);
+  assert.equal(row.url.endsWith(`/q/${q.id}`), true);
+  assert.equal(r.json.methodology.includes("self-reported"), true);
+});
+
 test("blind mode hides results until you vote", async () => {
   const { call } = mk();
   const { json: q } = await call("POST", "/api/questions", { body: { title: "Is it ethical to ghost a recruiter?" } });

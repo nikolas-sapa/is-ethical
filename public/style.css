@@ -358,3 +358,25 @@ table.board td.m { font-family: var(--font-mono); font-weight: 600; font-size: 1
   .statbtn .more { display: none; }
   .statbtn b { text-decoration: underline dotted var(--brand); text-underline-offset: 3px; }
 }
+
+/* ---------- machine ethics poll / report ---------- */
+.modelpulse { display: flex; flex-direction: column; gap: 10px; border: 2px solid var(--brand); background: linear-gradient(var(--brand-soft), var(--surface)); }
+.pulsehead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.pulsehead h2 { margin: 0; }
+.modelbars { display: flex; flex-direction: column; gap: 8px; }
+.modelbar { display: grid; grid-template-columns: minmax(92px, 1.1fr) 1.4fr auto; align-items: center; gap: 9px; font-size: 13px; font-weight: 800; }
+.modelbar .mn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 12px; color: var(--brand); }
+.mbar { height: 10px; overflow: hidden; border-radius: 999px; background: var(--line); }
+.mbar i { display: block; height: 100%; border-radius: inherit; background: var(--brand); }
+.modelbar b { font-variant-numeric: tabular-nums; text-align: right; }
+.findings { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.finding { display: flex; flex-direction: column; gap: 8px; }
+.finding p { margin: 0; }
+.reportmatrix td.m span { display: block; font-family: var(--font-ui); color: var(--muted); font-size: 12px; font-weight: 700; }
+.reportmatrix td.m a { color: var(--ink); text-decoration: none; }
+.reportmatrix td.m a:hover { color: var(--brand); }
+@media (max-width: 720px) {
+  .findings { grid-template-columns: 1fr; }
+  .modelbar { grid-template-columns: minmax(80px, .9fr) 1.2fr auto; gap: 7px; }
+}
+.reportmatrix { min-width: 640px; }

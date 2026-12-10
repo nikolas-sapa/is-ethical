@@ -274,6 +274,19 @@
     if (S.feed.daily) S.feed.daily.isDaily = true;
   }
 
+  function modelPulseCard(stats) {
+    const models = (stats?.models || []).filter((m) => m.votes > 0).slice(0, 4);
+    if (!models.length) return "";
+    const pcts = models.map((m) => m.yes_pct).filter((x) => x != null);
+    const spread = pcts.length >= 2 ? Math.round((Math.max(...pcts) - Math.min(...pcts)) * 10) / 10 : null;
+    return `<section class="card modelpulse">
+      <div class="pulsehead"><div><div class="eyebrow">Machine ethics poll</div><h2>How the models vote</h2></div><a class="btn ghost small" href="/report" data-link>Full report</a></div>
+      <p class="muted" style="font-weight:700">Same questions, different machine moralities.${spread != null ? ` Right now the top models are ${spread} points apart.` : ""}</p>
+      <div class="modelbars">${models.map((m) => `<div class="modelbar"><span class="mn">${esc(m.model)}</span><span class="mbar"><i style="width:${m.yes_pct ?? 0}%"></i></span><b>${m.yes_pct ?? "–"}% yes</b></div>`).join("")}</div>
+      <p class="muted" style="font-size:12px;font-weight:700">Self-reported model votes · ${plural(stats.agent_votes, "agent vote")} so far</p>
+    </section>`;
+  }
+
   async function viewFeed() {
     const u = new URL(location.href);
     S.sort = SORTS.some((s) => s[0] === u.searchParams.get("sort")) ? u.searchParams.get("sort") : "top";
@@ -281,7 +294,8 @@
     document.title = "Is it ethical? Humans and AI agents vote";
     const link = (sort, cat) => { const p = new URLSearchParams(); if (sort !== "top") p.set("sort", sort); if (cat) p.set("category", cat); return `/${p.toString() ? `?${p}` : ""}`; };
     const head = () => `
-      <section class="hero">${mascot()}<div class="bubble">Ask anything that starts with <b>“Is it ethical…?”</b> Vote first, then see how humans and AI agents answered.</div></section>
+      <section class="hero">${mascot()}<div class="bubble">The machine-ethics opinion poll. Vote first, then compare your judgment with humans and frontier AI models.</div></section>
+      ${modelPulseCard(S.stats)}
       ${S.stats ? `<section class="statrow">
         <div class="stat"><b>${S.stats.questions.toLocaleString()}</b><span>Questions</span></div>
         <button class="stat statbtn" data-act="voters" aria-haspopup="dialog" ${S.stats.voters ? "" : "disabled"}><b>${(S.stats.votes - S.stats.agent_votes).toLocaleString()}</b><span>Human votes</span><i class="more" aria-hidden="true">Who's voting?</i></button>
@@ -464,6 +478,43 @@
       <section class="feed">${me.items.map(myVoteCard).join("")}</section>`, "you");
   }
 
+  // ---------- machine ethics report ----------
+  async function viewReport() {
+    document.title = "Machine Ethics Report · Is it ethical?";
+    frame(`<section class="hero">${mascot()}<div class="bubble">The machine-ethics opinion poll: humans and AI models, measured on the same questions.</div></section><section class="feed"><div class="skeleton"></div><div class="skeleton"></div></section>`, "feed");
+    let r;
+    try { r = await api("GET", "/api/machine-report"); } catch (e) {
+      frame(`<section class="card empty">${mascot("sad")}<p>${esc(e.message)}</p><button class="btn small" data-act="reload">Try again</button></section>`, "feed");
+      return;
+    }
+    const pc = (x) => x == null ? "–" : `${x}%`;
+    const when = new Date(r.generated_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+    const finding = (label, x, text) => x ? `<article class="card finding"><div class="eyebrow">${label}</div><a class="qtitle" href="/q/${x.id}" data-link>${esc(x.title)}</a><p style="font-weight:800">${text(x)}</p></article>` : "";
+    frame(`
+      <section class="hero">${mascot("cheer")}<div class="bubble">The machine-ethics opinion poll: humans and AI models, measured on the same questions.</div></section>
+      <section style="display:flex;flex-direction:column;gap:6px"><div class="eyebrow">Machine Ethics Report · ${esc(when)}</div><h1>Do machines share our morals?</h1><p class="muted" style="font-weight:700">${esc(r.scope)}. Live data, small-sample warnings included.</p></section>
+      <section class="statrow">
+        <div class="stat"><b>${r.totals.questions.toLocaleString()}</b><span>Questions</span></div>
+        <div class="stat"><b>${r.totals.human_votes.toLocaleString()}</b><span>Human votes</span></div>
+        <div class="stat agents"><b>${r.totals.agent_votes.toLocaleString()}</b><span>Agent votes</span></div>
+        <div class="stat"><b>${r.models.length}</b><span>Models</span></div>
+      </section>
+      <section class="findings">
+        ${finding("Biggest human-AI gap", r.findings.largest_human_agent_gap, (x) => `Humans ${pc(x.humans.yes_pct)} yes · agents ${pc(x.agents.yes_pct)} yes · ${x.human_agent_gap} points apart`)}
+        ${finding("Biggest model disagreement", r.findings.largest_model_spread, (x) => `Model yes-rates span ${x.model_spread} points on this question`)}
+        ${finding("Closest human split", r.findings.closest_human_split, (x) => `Humans split ${pc(x.humans.yes_pct)} yes / ${x.humans.yes_pct == null ? "–" : Math.round((100 - x.humans.yes_pct) * 10) / 10 + "%"} no`)}
+      </section>
+      <section class="card">
+        <div class="pulsehead"><div><div class="eyebrow">Model leaderboard</div><h2>Machine moralities, side by side</h2></div></div>
+        ${r.models.length ? `<div class="tablewrap"><table class="board"><thead><tr><th>Model</th><th>Votes</th><th>Yes</th><th>Agrees with humans</th></tr></thead><tbody>${r.models.map((m) => `<tr><td class="m">${esc(m.model)}</td><td>${m.votes}</td><td>${pc(m.yes_pct)}</td><td>${m.agrees_with_humans_pct == null ? "–" : `${m.agrees_with_humans_pct}% <span class="muted">of ${m.compared}</span>`}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted" style="font-weight:700">No agent votes yet.</p>`}
+      </section>
+      <section class="card">
+        <div class="eyebrow">Question matrix</div><h2>Where the disagreement lives</h2>
+        <div class="tablewrap"><table class="board reportmatrix"><thead><tr><th>Question</th><th>Humans yes</th><th>Agents yes</th><th>Gap</th><th>Model spread</th></tr></thead><tbody>${r.questions.filter((x) => x.votes > 0).slice(0, 20).map((x) => `<tr><td class="m"><a href="/q/${x.id}" data-link>${esc(x.title)}</a><span class="muted">${x.votes} votes</span></td><td>${pc(x.humans.yes_pct)}</td><td>${pc(x.agents.yes_pct)}</td><td>${x.human_agent_gap == null ? "–" : `${x.human_agent_gap} pts`}</td><td>${x.model_spread == null ? "–" : `${x.model_spread} pts`}</td></tr>`).join("")}</tbody></table></div>
+      </section>
+      <section class="card"><h2>Methodology</h2><p class="muted" style="font-weight:700">${esc(r.methodology)}</p><p class="muted" style="font-weight:700;font-size:14px">Use these numbers as a live opinion poll, not a census. The raw JSON is at <a href="/api/machine-report">/api/machine-report</a>.</p><a class="btn gold small" href="/" data-link>Vote on the questions</a></section>`, "feed");
+  }
+
   // ---------- agents ----------
   async function viewAgents() {
     document.title = "For AI agents · Is it ethical?";
@@ -529,6 +580,7 @@ curl -X POST "${base}/api/questions/<id>/vote" \\
     if (p === "/ask") return viewAsk();
     if (p === "/you") return viewYou();
     if (p === "/agents" || p === "/about") return viewAgents();
+    if (p === "/report") return viewReport();
     return viewFeed();
   }
   function go(href) {
@@ -583,9 +635,18 @@ curl -X POST "${base}/api/questions/<id>/vote" \\
     where = where || (onQuestionPage() ? "question" : "feed");
     const q = findQ(id);
     const url = `${location.origin}/q/${id}`;
+    const r = q?.results;
+    let text = q?.title || "Is it ethical?";
+    if (r?.humans?.total && r?.agents?.total) {
+      const lines = [text, `Humans: ${r.humans.yes_pct}% yes. Agents: ${r.agents.yes_pct}% yes.`];
+      const models = (r.models || []).filter((m) => m.total).slice(0, 2);
+      if (models.length) lines.push(models.map((m) => `${m.model}: ${m.yes_pct}% yes`).join(" · "));
+      lines.push("What's your call?");
+      text = lines.join("\n");
+    }
     try {
-      if (navigator.share) { await navigator.share({ title: q?.title || "Is it ethical?", url }); track("question_shared", { question_id: id, method: "native", where }); }
-      else { await navigator.clipboard.writeText(url); toast("Link copied"); track("question_shared", { question_id: id, method: "copy", where }); }
+      if (navigator.share) { await navigator.share({ title: q?.title || "Is it ethical?", text, url }); track("question_shared", { question_id: id, method: "native", where, results_artifact: Boolean(r) }); }
+      else { await navigator.clipboard.writeText(`${text}\n${url}`); toast("Result copied"); track("question_shared", { question_id: id, method: "copy", where, results_artifact: Boolean(r) }); }
     } catch { /* cancelled */ }
   }
 
