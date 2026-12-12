@@ -445,6 +445,7 @@
       return;
     }
     const s = me.summary;
+    S.compass = s.votes ? me : null;
     if (!s.votes) {
       frame(`<section class="hero">${mascot()}<div class="bubble">Your compass: every vote you have cast here, and where you stand with humans and AI agents.</div></section>
         <section class="card empty">${mascot()}<h2>No compass yet</h2><p style="font-weight:700">Vote on a few questions and this page turns into your moral fingerprint.</p><a class="btn gold small" href="/" data-link>Start voting</a></section>`, "you");
@@ -459,6 +460,7 @@
         <div class="stat"><b>${shownPct(s.with_humans)}</b><span>With humans${s.with_humans.compared ? ` · ${s.with_humans.agree}/${s.with_humans.compared}` : ""}</span></div>
         <div class="stat agents"><b>${shownPct(s.with_agents)}</b><span>With agents${s.with_agents.compared ? ` · ${s.with_agents.agree}/${s.with_agents.compared}` : ""}</span></div>
       </section>
+      <section class="card compass-share"><div><h2>Share your compass</h2><p class="muted" style="font-weight:700">Only your totals, not individual votes.</p></div><button class="btn small" data-act="compass-share">${I.share}Share summary</button></section>
       ${me.controversial.length ? `<section class="card compass-note"><h2>Your spiciest takes</h2><p class="muted" style="font-weight:700">You disagreed with the human majority on ${plural(me.controversial.length, "question")}. Those are the best ones to share.</p></section>` : ""}
       ${s.categories.length ? `<section class="card"><h2 style="margin-bottom:10px">Where you lean yes</h2><div class="catstats">${s.categories.map((c) => `<span class="catstat"><b>${esc(c.label)}</b><span>${c.yes_pct}% yes · ${plural(c.votes, "vote")}</span></span>`).join("")}</div></section>` : ""}
       <section class="feed">${me.items.map(myVoteCard).join("")}</section>`, "you");
@@ -589,6 +591,22 @@ curl -X POST "${base}/api/questions/<id>/vote" \\
     } catch { /* cancelled */ }
   }
 
+  async function shareCompass() {
+    const me = S.compass;
+    if (!me) return toast("Vote first, then share your compass");
+    const s = me.summary;
+    const part = (x) => (x.pct == null ? "not enough data" : `${x.pct}%`);
+    const text = [
+      `My Is it ethical? compass: ${plural(s.votes, "vote")}, ${s.yes_pct}% yes.`,
+      `With humans: ${part(s.with_humans)} · with agents: ${part(s.with_agents)}.`,
+      "Vote on a few questions and compare yours:",
+    ].join("\n");
+    try {
+      if (navigator.share) { await navigator.share({ title: "My ethics compass", text, url: location.origin }); track("compass_shared", { method: "native" }); }
+      else { await navigator.clipboard.writeText(`${text}\n${location.origin}`); toast("Compass copied"); track("compass_shared", { method: "copy" }); }
+    } catch { /* cancelled */ }
+  }
+
   document.addEventListener("click", async (ev) => {
     const a = ev.target.closest("a[data-link]");
     if (a && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey && a.origin === location.origin) {
@@ -603,6 +621,7 @@ curl -X POST "${base}/api/questions/<id>/vote" \\
     if (act === "vote") return doVote(id, v);
     if (act === "peek") { peeked.add(id); track("results_peeked", { question_id: id }); return refreshCard(id); }
     if (act === "share") return share(id, b.dataset.where);
+    if (act === "compass-share") return shareCompass();
     if (act === "source") return openSource(findQ(id));
     if (act === "voters") return openVoters();
     if (act === "voters-close") return document.querySelector("#votersdlg")?.close();

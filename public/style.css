@@ -272,6 +272,10 @@ textarea.input { min-height: 96px; line-height: 1.45; }
 /* ---------- your compass ---------- */
 .compass-stats { grid-template-columns: repeat(4, 1fr); }
 .compass-note h2 { margin-bottom: 6px; }
+.compass-share { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.compass-share h2 { margin-bottom: 4px; }
+.compass-share p { margin: 0; }
+.compass-share .btn { flex-shrink: 0; }
 .myvote { display: flex; flex-direction: column; gap: 10px; }
 .mycompare { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .cmp { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.04em; background: var(--surface-2); color: var(--muted); }
